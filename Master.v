@@ -35,6 +35,7 @@ module Master(
     wire throttle_active;
     reg [20:0] counter;
     reg counter_prev;
+    wire [9:0] trim [2:0]; // [0] right, [1] left, [2] course trim
     
     localparam roll_channel = 0;
     localparam pitch_channel = 1;
@@ -61,12 +62,19 @@ module Master(
     
     IBUS_Channel_Decoder #(.res(8), .min_out(0), .max_out(255)) D1 (Channel[throttle_channel], Throttle); //trottle
     
-    IBUS_Channel_Decoder #(.res(10), .min_out(400), .max_out(700)) D2 (Channel[roll_channel], Servo_Pos[1]); // right wing pos
-    IBUS_Channel_Decoder #(.res(10), .min_out(360), .max_out(660)) D3 (Channel[roll_channel], Servo_Pos[2]); // left wing pos
+    IBUS_Channel_Decoder #(.res(10), .min_out(400), .max_out(700)) D2 (Channel[roll_channel], Servo_Pos[1]); // right wing roll
+    IBUS_Channel_Decoder #(.res(10), .min_out(0), .max_out(200)) D6 (Channel[pitch_channel], trim[0]); // right wing trim
+    
+    IBUS_Channel_Decoder #(.res(10), .min_out(380), .max_out(680)) D3 (Channel[roll_channel], Servo_Pos[2]); // left wing roll
+    IBUS_Channel_Decoder #(.res(10), .min_out(0), .max_out(200)) D7 (Channel[pitch_channel], trim[1]); // left wing trim
+    
+    IBUS_Channel_Decoder #(.res(10), .min_out(0), .max_out(300)) D8 (Channel[5], trim[2]);
     
     IBUS_Channel_Decoder #(.res(10), .min_out(0), .max_out(500)) D4 (Channel[pitch_channel], Servo_Pos[0]);
     IBUS_Channel_Decoder #(.res(1), .min_out(0), .max_out(1)) D5 (Channel[throttle_enable], throttle_active);
     
     ESC_Controller O1 (clk_20MHz, ((Failsafe | ~throttle_active)? 8'h00 :Throttle), ESC_PWM);
-    SCS009_Interpreter O2 (clk_20MHz, Servo_TX, 10'd700 - Servo_Pos[0], Servo_Pos[1], Servo_Pos[2], (counter_prev & ~counter[20]), Servo_Ready);
+    SCS009_Interpreter O2 (clk_20MHz, Servo_TX, 10'd700 - Servo_Pos[0], 
+                            Servo_Pos[1] + trim[2] - trim[0], Servo_Pos[2] - trim[2] + trim[1], 
+                            (counter_prev & ~counter[20]), Servo_Ready);
 endmodule
